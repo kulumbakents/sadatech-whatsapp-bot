@@ -7,13 +7,14 @@ from pydantic import BaseModel
 
 app = FastAPI(title="SadaTech Unified WhatsApp & Mobile Money Engine")
 
-# --- CONFIGURATION (Set these in Render Environment Variables) ---
+# Reads automatically from Render Environment Variables
 WHATSAPP_TOKEN = os.getenv("WHATSAPP_TOKEN", "YOUR_META_ACCESS_TOKEN")
 PHONE_NUMBER_ID = os.getenv("PHONE_NUMBER_ID", "YOUR_PHONE_NUMBER_ID")
 VERIFY_TOKEN = os.getenv("VERIFY_TOKEN", "sadatech_verify_2026")
 FLW_SECRET_KEY = os.getenv("FLW_SECRET_KEY", "FLWSECK_TEST-SANDBOX-KEY")
 FLW_WEBHOOK_HASH = os.getenv("FLW_WEBHOOK_HASH", "sadatech_flw_hash_2026")
-FLW_BASE_URL = "https://flutterwave.com"
+FLW_BASE_URL = "https://api.flutterwave.com/v3"
+GRAPH_BASE_URL = "https://graph.facebook.com/v21.0"
 
 CATALOG = {
     "1": {"name": "Samsung / Redmi FRP Bypass", "price": 15000},
@@ -47,7 +48,7 @@ def normalize_ug_phone(phone: str) -> str:
     return cleaned
 
 def send_whatsapp_message(to_phone: str, text_body: str):
-    url = f"https://facebook.com{PHONE_NUMBER_ID}/messages"
+    url = f"{GRAPH_BASE_URL}/{PHONE_NUMBER_ID}/messages"
     headers = {
         "Authorization": f"Bearer {WHATSAPP_TOKEN}",
         "Content-Type": "application/json",
@@ -79,7 +80,6 @@ def generate_receipt(customer_phone: str, item_name: str, amount: int, tx_ref: s
         "Thank you for choosing SadaTech!"
     )
 
-# --- MOBILE MONEY ENDPOINTS ---
 @app.post("/pay/uganda-momo")
 def initiate_uganda_momo(payload: MobileMoneyRequest):
     phone_256 = normalize_ug_phone(payload.phone_number)
@@ -111,7 +111,6 @@ async def flutterwave_webhook(request: Request, verif_hash: str = Header(None)):
             send_whatsapp_message(order["phone"], receipt)
     return {"status": "ok"}
 
-# --- WHATSAPP WEBHOOK ENDPOINTS ---
 @app.get("/webhook")
 def verify_meta_webhook(
     hub_mode: str = Query(None, alias="hub.mode"),
@@ -177,3 +176,6 @@ async def handle_incoming_whatsapp(request: Request):
     except Exception as e:
         print(f"[!] Webhook Error: {e}")
     return {"status": "ok"}
+
+
+
